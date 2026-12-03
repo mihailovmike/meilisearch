@@ -210,6 +210,7 @@ mark{background:#fef08a;color:inherit;padding:0 2px;border-radius:2px}
   let currentOffset = 0;
   let totalHits = 0;
   let isLoading = false;
+  let latestResultsRequest = 0;
   let categoriesLoaded = false;
 
   // ============================================================
@@ -311,6 +312,9 @@ mark{background:#fef08a;color:inherit;padding:0 2px;border-radius:2px}
   // ЗАГРУЗКА ПОПУЛЯРНЫХ КУРСОВ
   // ============================================================
   async function loadPopularCourses() {
+    clearTimeout(debounceTimer);
+    const request = ++latestResultsRequest;
+    isLoading = false;
     resultsTitle.textContent = 'Популярные курсы';
     allResultsWrap.style.display = 'none';
     currentOffset = 0;
@@ -329,6 +333,7 @@ mark{background:#fef08a;color:inherit;padding:0 2px;border-radius:2px}
         })
       });
       const data = await response.json();
+      if (request !== latestResultsRequest) return;
       renderResults(data.hits || [], false);
     } catch (error) {
       console.error('Load popular error:', error);
@@ -412,7 +417,9 @@ mark{background:#fef08a;color:inherit;padding:0 2px;border-radius:2px}
   // ПОИСК
   // ============================================================
   async function search(query, append = false) {
-    if (isLoading) return;
+    if (append && (isLoading || input.value.trim() !== query)) return;
+    clearTimeout(debounceTimer);
+    const request = ++latestResultsRequest;
 
     currentQuery = query;
     isLoading = true;
@@ -444,6 +451,7 @@ mark{background:#fef08a;color:inherit;padding:0 2px;border-radius:2px}
       });
 
       const data = await response.json();
+      if (request !== latestResultsRequest) return;
       totalHits = data.estimatedTotalHits || 0;
 
       if (data.hits && data.hits.length > 0) {
@@ -471,13 +479,16 @@ mark{background:#fef08a;color:inherit;padding:0 2px;border-radius:2px}
         allResultsWrap.style.display = 'none';
       }
     } catch (error) {
+      if (request !== latestResultsRequest) return;
       console.error('Search error:', error);
       if (!append) {
         resultsGrid.innerHTML = '<div class="evidpo-empty-state" style="grid-column: 1 / -1;"><p>Ошибка поиска</p></div>';
       }
     } finally {
-      isLoading = false;
-      loadMoreBtn.disabled = false;
+      if (request === latestResultsRequest) {
+        isLoading = false;
+        loadMoreBtn.disabled = false;
+      }
     }
   }
 
